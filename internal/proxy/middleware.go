@@ -1,4 +1,4 @@
-package main
+package proxy
 
 import (
 	"context"
@@ -17,7 +17,7 @@ const (
 	loggerKey    contextKey = "logger"
 )
 
-func corsMiddleware(next http.Handler) http.Handler {
+func CORSMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -31,7 +31,7 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func requestIDMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
+func RequestIDMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reqID := requestIDFromHeader(r.Header.Get("X-Request-Id"))
 		w.Header().Set("X-Request-Id", reqID)
@@ -41,12 +41,12 @@ func requestIDMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
 	})
 }
 
-func loggingMiddleware(next http.Handler) http.Handler {
+func LoggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rw := newStatusWriter(w)
 		next.ServeHTTP(rw, r)
-		logger := loggerFromContext(r.Context())
+		logger := LoggerFromContext(r.Context())
 		logger.Info("request completed",
 			"status", rw.statusCode,
 			"bytes", rw.bytes,
@@ -55,7 +55,7 @@ func loggingMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func authMiddleware(cfg Config, next http.Handler) http.Handler {
+func AuthMiddleware(cfg Config, next http.Handler) http.Handler {
 	if cfg.InboundAPIKey == "" {
 		return next
 	}
@@ -63,7 +63,7 @@ func authMiddleware(cfg Config, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		want := "Bearer " + cfg.InboundAPIKey
 		if r.Header.Get("Authorization") != want {
-			writeError(r.Context(), w, http.StatusUnauthorized, "invalid API key")
+			WriteError(r.Context(), w, http.StatusUnauthorized, "invalid API key")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -110,9 +110,16 @@ func newRequestID() string {
 	return hex.EncodeToString([]byte(time.Now().Format(time.RFC3339Nano)))
 }
 
-func loggerFromContext(ctx context.Context) *slog.Logger {
+func LoggerFromContext(ctx context.Context) *slog.Logger {
 	if logger, ok := ctx.Value(loggerKey).(*slog.Logger); ok && logger != nil {
 		return logger
 	}
 	return slog.Default()
+}
+
+func RequestIDFromContext(ctx context.Context) string {
+	if v, ok := ctx.Value(requestIDKey).(string); ok {
+		return v
+	}
+	return ""
 }

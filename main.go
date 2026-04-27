@@ -11,27 +11,27 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"sixth-proxy/internal/proxy"
 )
 
 func main() {
-	// Load .env file if present (ignore error if file doesn't exist)
 	_ = godotenv.Load()
 
-	cfg, err := loadConfig()
+	cfg, err := proxy.LoadConfig()
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	withLoggingDefault(logger)
-	logger.Info("starting Sixth AI proxy", "listen", cfg.ListenAddr, "backend", cfg.SixthBase)
+	proxy.WithLoggingDefault(logger)
+	logger.Info("starting sixth-proxy", "listen", cfg.ListenAddr, "backend", cfg.SixthBase)
 	if cfg.InboundAPIKey == "" {
 		logger.Warn("OPENAI_API_KEY not set; inbound API key validation disabled")
 	}
 
-	client := newProxyClient(cfg, logger)
-	mux := buildMux(client)
-	handler := loggingMiddleware(requestIDMiddleware(logger, authMiddleware(cfg, corsMiddleware(mux))))
+	client := proxy.NewClient(cfg, logger)
+	mux := proxy.BuildMux(client)
+	handler := proxy.LoggingMiddleware(proxy.RequestIDMiddleware(logger, proxy.AuthMiddleware(cfg, proxy.CORSMiddleware(mux))))
 
 	server := &http.Server{
 		Addr:              cfg.ListenAddr,

@@ -1,4 +1,4 @@
-package main
+package proxy
 
 import (
 	"fmt"
@@ -15,7 +15,7 @@ type Config struct {
 	ModelName     string
 }
 
-func loadConfig() (Config, error) {
+func LoadConfig() (Config, error) {
 	sixthToken := strings.TrimSpace(os.Getenv("SIXTH_TOKEN"))
 	if sixthToken == "" {
 		return Config{}, fmt.Errorf("SIXTH_TOKEN environment variable is required")
@@ -39,4 +39,4 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
-func cacheTTL() time.Duration { return 5 * time.Minute }
+func CacheTTL() time.Duration { return 5 * time.Minute }
